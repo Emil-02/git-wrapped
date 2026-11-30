@@ -24,6 +24,16 @@ Your contributions, streaks, languages, coding hours, and the developer personal
 - **Private mode (optional)**: sign in with GitHub to include private contributions. Private repo names are never shown on the card.
 - **Privacy-friendly**: no database and no tracking. OAuth tokens live only in an encrypted, httpOnly cookie.
 
+## 🏷️ Put your wrapped in your README
+
+Drop a live badge into any profile or project README:
+
+```md
+[![git-wrapped](https://git-wrapped-zeta.vercel.app/api/badge/YOUR_USERNAME)](https://git-wrapped-zeta.vercel.app/u/YOUR_USERNAME)
+```
+
+The badge shows your developer personality and total contributions, and updates on its own. Replace `YOUR_USERNAME` with your GitHub login.
+
 ## 🧠 How the personality works
 
 There's no AI and no magic, just [readable rules](src/lib/personality/rules.ts):
