@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE, unsealSession } from "@/lib/auth/session";
 import { getPrivateWrapped, getPublicWrapped } from "@/lib/data";
 import { isValidLogin } from "@/lib/github/fetch-wrapped";
+import { parseLocale, translate } from "@/lib/i18n";
 import { loadOgFonts } from "@/lib/og-fonts";
 import { getPersonality } from "@/lib/personality";
 import { computeStats, formatHour } from "@/lib/stats";
@@ -45,12 +46,15 @@ function StoryCard({
   avatarUrl,
   personality,
   tiles,
-  host,
+  personalityLabel,
+  getYours,
 }: {
   name: string;
   login: string;
   year: number;
   avatarUrl: string;
+  personalityLabel: string;
+  getYours: string;
   personality: {
     emoji: string;
     title: string;
@@ -58,7 +62,6 @@ function StoryCard({
     badges: { id: string; emoji: string; label: string }[];
   };
   tiles: Tile[];
-  host: string;
 }) {
   const [from, to] = personality.colors;
   return (
@@ -91,7 +94,7 @@ function StoryCard({
 
       <div style={{ display: "flex", flexDirection: "column", marginTop: 72 }}>
         <div style={{ fontSize: 22, opacity: 0.75, textTransform: "uppercase", letterSpacing: 5 }}>
-          Developer personality
+          {personalityLabel}
         </div>
         <div style={{ fontSize: 130, lineHeight: 1.1, marginTop: 8 }}>{personality.emoji}</div>
         <div style={{ fontSize: 72, fontWeight: 800, lineHeight: 1.05 }}>{personality.title}</div>
@@ -132,7 +135,7 @@ function StoryCard({
           </div>
         ))}
         <div style={{ display: "flex", justifyContent: "center", fontSize: 24, opacity: 0.85, marginTop: 24 }}>
-          {`Get yours at ${host}`}
+          {getYours}
         </div>
       </div>
     </div>
@@ -144,11 +147,14 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
   const tz = parseTzOffset(request.nextUrl.searchParams.get("tz")) ?? 0;
   const wantsPrivate = request.nextUrl.searchParams.get("private") === "1";
   const isStory = request.nextUrl.searchParams.get("format") === "story";
+  const locale = parseLocale(request.nextUrl.searchParams.get("lang") ?? undefined);
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
   const size = isStory ? STORY_SIZE : CARD_SIZE;
   const host = request.nextUrl.host;
 
   if (!isValidLogin(username)) {
-    return new ImageResponse(<Fallback title="git-wrapped" subtitle="Your year in code" />, {
+    return new ImageResponse(<Fallback title={t("badge")} subtitle={t("ogFallbackSubtitle")} />, {
       ...size,
       status: 404,
     });
@@ -163,11 +169,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
       : await getPublicWrapped(username);
 
   if (result.status === "error") {
-    const message =
-      result.kind === "rate_limited"
-        ? "GitHub is catching its breath. Try again soon."
-        : "Something went wrong.";
-    return new ImageResponse(<Fallback title="git-wrapped" subtitle={message} />, {
+    const message = result.kind === "rate_limited" ? t("ogRateLimited") : t("somethingWrong");
+    return new ImageResponse(<Fallback title={t("badge")} subtitle={message} />, {
       ...size,
       status: 503,
       headers: { "Cache-Control": "no-store" },
@@ -175,7 +178,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
   }
 
   if (result.status === "not_found") {
-    return new ImageResponse(<Fallback title="User not found" subtitle={`@${username}`} />, {
+    return new ImageResponse(<Fallback title={t("ogNotFound")} subtitle={`@${username}`} />, {
       ...size,
       status: 404,
     });
@@ -185,15 +188,18 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
   const personality = getPersonality(stats);
   const [from, to] = personality.colors;
   const tiles = [
-    { label: "Contributions", value: stats.totalContributions.toLocaleString("en-US") },
-    { label: "Longest streak", value: `${stats.longestStreak.days} days` },
-    { label: "Top language", value: stats.topLanguages[0]?.name ?? "—" },
+    { label: t("ogContributions"), value: stats.totalContributions.toLocaleString("en-US") },
     {
-      label: "Peak hour",
+      label: t("ogStreak"),
+      value: t("ogDays", { count: stats.longestStreak.days }),
+    },
+    { label: t("ogLanguage"), value: stats.topLanguages[0]?.name ?? "—" },
+    {
+      label: t("ogPeak"),
       value: stats.sampledCommits >= 10 && stats.peakHour !== null ? formatHour(stats.peakHour) : "—",
     },
-    { label: "Pull requests", value: stats.pullRequests.toLocaleString("en-US") },
-    { label: "Active days", value: String(stats.activeDays) },
+    { label: t("ogPullRequests"), value: stats.pullRequests.toLocaleString("en-US") },
+    { label: t("ogActiveDays"), value: String(stats.activeDays) },
   ];
 
   return new ImageResponse(
@@ -205,7 +211,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
         avatarUrl={stats.avatarUrl}
         personality={personality}
         tiles={tiles}
-        host={host}
+        personalityLabel={t("ogPersonality")}
+        getYours={t("ogGetYours", { host })}
       />
     ) : (
       <div
@@ -238,7 +245,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ fontSize: 26, opacity: 0.75, textTransform: "uppercase", letterSpacing: 4 }}>
-              Developer personality
+              {t("ogPersonality")}
             </div>
             <div style={{ fontSize: 96, lineHeight: 1 }}>{personality.emoji}</div>
             <div style={{ fontSize: 56, fontWeight: 800, lineHeight: 1.05 }}>{personality.title}</div>
@@ -282,7 +289,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
             ))}
           </div>
           <div style={{ display: "flex", justifyContent: "flex-end", fontSize: 24, opacity: 0.8 }}>
-            {`Get yours at ${host}`}
+            {t("ogGetYours", { host })}
           </div>
         </div>
       </div>

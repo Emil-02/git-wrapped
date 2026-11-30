@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { translate, type Locale } from "@/lib/i18n";
 import type { Personality } from "@/lib/personality";
 import { REPO_URL } from "@/lib/site";
 import { formatHour, type WrappedStats } from "@/lib/stats";
@@ -13,11 +14,21 @@ interface Props {
   tzOffset: number;
   includePrivate: boolean;
   onReplay: () => void;
+  locale?: Locale;
 }
 
 const noopSubscribe = () => () => {};
 
-export function SummarySlide({ stats, personality, tzOffset, includePrivate, onReplay }: Props) {
+export function SummarySlide({
+  stats,
+  personality,
+  tzOffset,
+  includePrivate,
+  onReplay,
+  locale = "en",
+}: Props) {
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<"download" | "story" | "share" | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -31,17 +42,28 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
   );
   const origin = isClient ? window.location.origin : "";
   const canNativeShare = isClient && "share" in navigator;
-  const shareUrl = `${origin}/u/${stats.login}?tz=${tzOffset}`;
-  const imageUrl = `/api/og/${stats.login}?tz=${tzOffset}${includePrivate ? "&private=1" : ""}`;
+  const shareUrl = `${origin}/u/${stats.login}?tz=${tzOffset}&lang=${locale}`;
+  const imageUrl = `/api/og/${stats.login}?tz=${tzOffset}&lang=${locale}${includePrivate ? "&private=1" : ""}`;
   const storyImageUrl = `${imageUrl}&format=story`;
   const fileName = `git-wrapped-${stats.login}-${stats.year}.png`;
   const storyFileName = `git-wrapped-${stats.login}-${stats.year}-story.png`;
-  const article = /^[aeiou]/i.test(personality.title) ? "an" : "a";
-  const identity = `Apparently I'm ${article} "${personality.title}" ${personality.emoji}`;
+  const article = locale === "id" ? "seorang" : /^[aeiou]/i.test(personality.title) ? "an" : "a";
+  const identity = t("identity", {
+    article,
+    title: personality.title,
+    emoji: personality.emoji,
+  });
   const text =
     stats.totalContributions > 0
-      ? `My ${stats.year} on GitHub: ${stats.totalContributions.toLocaleString("en-US")} contributions and a ${stats.longestStreak.days}-day streak. ${identity}\n\nGet your #GitWrapped 👇`
-      : `${identity}\n\nGet your #GitWrapped 👇`;
+      ? t("shareText", {
+          year: stats.year,
+          contributions: stats.totalContributions.toLocaleString("en-US"),
+          streak: stats.longestStreak.days,
+          article,
+          title: personality.title,
+          emoji: personality.emoji,
+        })
+      : t("shareTextQuiet", { identity });
 
   const flash = (message: string) => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -88,11 +110,11 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
     if (busy) return;
     setBusy("download");
     try {
-      flash("Rendering your card…");
+      flash(t("rendering"));
       saveBlob(await fetchImage(), fileName);
-      flash("Downloaded!");
+      flash(t("downloaded"));
     } catch {
-      flash("Couldn't render the image, try again.");
+      flash(t("renderFailed"));
     } finally {
       setBusy(null);
     }
@@ -102,7 +124,7 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
     if (busy) return;
     setBusy("story");
     try {
-      flash("Rendering your story…");
+      flash(t("renderingStory"));
       if (!storyBlobPromiseRef.current) {
         storyBlobPromiseRef.current = fetch(storyImageUrl).then((res) => {
           if (!res.ok) {
@@ -113,9 +135,9 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
         });
       }
       saveBlob(await storyBlobPromiseRef.current, storyFileName);
-      flash("Story downloaded!");
+      flash(t("storyDownloaded"));
     } catch {
-      flash("Couldn't render the story, try again.");
+      flash(t("storyFailed"));
     } finally {
       setBusy(null);
     }
@@ -131,7 +153,7 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
       if (navigator.canShare?.({ files: [file] })) payload.files = [file];
       await navigator.share(payload);
     } catch (error) {
-      if ((error as Error).name !== "AbortError") flash("Sharing isn't supported here.");
+      if ((error as Error).name !== "AbortError") flash(t("shareUnsupported"));
     } finally {
       setBusy(null);
     }
@@ -152,9 +174,9 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
         document.execCommand("copy");
         document.body.removeChild(el);
       }
-      flash("Link copied!");
+      flash(t("linkCopied"));
     } catch {
-      flash("Couldn't copy link.");
+      flash(t("linkFailed"));
     }
   };
 
@@ -162,11 +184,11 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
   const linkedInUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
 
   const tiles = [
-    { label: "Contributions", value: stats.totalContributions.toLocaleString("en-US") },
-    { label: "Longest streak", value: `${stats.longestStreak.days}d` },
-    { label: "Top language", value: stats.topLanguages[0]?.name ?? "—" },
+    { label: t("ogContributions"), value: stats.totalContributions.toLocaleString("en-US") },
+    { label: t("ogStreak"), value: `${stats.longestStreak.days}d` },
+    { label: t("ogLanguage"), value: stats.topLanguages[0]?.name ?? "—" },
     {
-      label: "Peak hour",
+      label: t("ogPeak"),
       value: stats.sampledCommits >= 10 && stats.peakHour !== null ? formatHour(stats.peakHour) : "—",
     },
   ];
@@ -217,14 +239,14 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
           disabled={busy !== null}
           className={`${buttonClass} bg-white text-slate-900 disabled:opacity-70`}
         >
-          {busy === "download" ? "⏳ Saving…" : "⬇️ Download image"}
+          {busy === "download" ? t("wrapping") : t("download")}
         </button>
         <button
           onClick={downloadStory}
           disabled={busy !== null}
           className={`${buttonClass} bg-fuchsia-500 text-white disabled:opacity-70`}
         >
-          {busy === "story" ? "⏳ Saving…" : "📱 Story 9:16"}
+          {busy === "story" ? t("wrapping") : t("downloadStory")}
         </button>
         {canNativeShare && (
           <button
@@ -232,7 +254,7 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
             disabled={busy !== null}
             className={`${buttonClass} bg-emerald-400 text-slate-900 disabled:opacity-70`}
           >
-            {busy === "share" ? "⏳ Preparing…" : "📤 Share"}
+            {busy === "share" ? t("wrapping") : t("share")}
           </button>
         )}
         <a href={tweetUrl} target="_blank" rel="noreferrer" className={`${buttonClass} bg-black text-white ring-1 ring-white/20`}>
@@ -242,7 +264,7 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
           LinkedIn
         </a>
         <button onClick={copyLink} className={`${buttonClass} bg-white/10 text-white`}>
-          🔗 Copy link
+          {t("copyLink")}
         </button>
       </motion.div>
 
@@ -252,10 +274,10 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
 
       <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70">
         <button onClick={onReplay} className="underline-offset-4 hover:underline">
-          ↺ Replay
+          {t("replay")}
         </button>
-        <Link href="/" className="underline-offset-4 hover:underline">
-          ✨ Wrap another dev
+        <Link href={`/?lang=${locale}`} className="underline-offset-4 hover:underline">
+          {t("wrapAnother")}
         </Link>
         <a
           href={REPO_URL}

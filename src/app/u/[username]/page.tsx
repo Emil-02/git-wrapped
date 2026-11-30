@@ -5,6 +5,7 @@ import { LoadingScreen, StatusScreen } from "@/components/screens";
 import { Wrapped } from "@/components/wrapped/Wrapped";
 import { getPublicWrapped } from "@/lib/data";
 import { isValidLogin } from "@/lib/github/fetch-wrapped";
+import { parseLocale, translate } from "@/lib/i18n";
 import { parseTzOffset } from "@/lib/timezone";
 
 export async function generateMetadata({
@@ -25,12 +26,16 @@ export async function generateMetadata({
   };
 }
 
-async function UserWrapped({ params }: Pick<PageProps<"/u/[username]">, "params">) {
+async function UserWrapped({ params, searchParams }: PageProps<"/u/[username]">) {
   const { username } = await params;
+  const { lang } = await searchParams;
+  const locale = parseLocale(lang);
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string>) =>
+    translate(locale, key, vars);
   if (!isValidLogin(username)) {
     return (
-      <StatusScreen emoji="🤔" title="That's not a valid username">
-        GitHub usernames only contain letters, numbers and single hyphens.
+      <StatusScreen emoji="🤔" title={t("invalidUserTitle")}>
+        {t("invalidUserBody")}
       </StatusScreen>
     );
   }
@@ -39,18 +44,18 @@ async function UserWrapped({ params }: Pick<PageProps<"/u/[username]">, "params"
   if (result.status === "error") return <GitHubErrorScreen kind={result.kind} />;
   if (result.status === "not_found") {
     return (
-      <StatusScreen emoji="🕵️" title={`We couldn't find @${username}`}>
-        Double-check the spelling — or maybe they&apos;re an organization?
+      <StatusScreen emoji="🕵️" title={t("notFoundTitle", { login: username })}>
+        {t("notFoundBody")}
       </StatusScreen>
     );
   }
-  return <Wrapped data={result.data} />;
+  return <Wrapped data={result.data} locale={locale} />;
 }
 
 export default function UserPage(props: PageProps<"/u/[username]">) {
   return (
     <Suspense fallback={<LoadingScreen />}>
-      <UserWrapped params={props.params} />
+      <UserWrapped params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }

@@ -3,7 +3,9 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { LocaleToggle } from "@/components/landing";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { translate, type Locale } from "@/lib/i18n";
 import type { WrappedData } from "@/lib/github/types";
 import { getPersonality } from "@/lib/personality";
 import { computeStats } from "@/lib/stats";
@@ -19,10 +21,12 @@ const browserOffset = () => -new Date().getTimezoneOffset();
 interface Props {
   data: WrappedData;
   includePrivate?: boolean;
+  locale?: Locale;
 }
 
-export function Wrapped({ data, includePrivate = false }: Props) {
+export function Wrapped({ data, includePrivate = false, locale = "en" }: Props) {
   const searchParams = useSearchParams();
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   const localOffset = useSyncExternalStore(noopSubscribe, browserOffset, () => 0);
   // A shared link carries the owner's timezone so everybody sees the same personality.
   const tzOffset = parseTzOffset(searchParams.get("tz")) ?? localOffset;
@@ -55,9 +59,11 @@ export function Wrapped({ data, includePrivate = false }: Props) {
           tzOffset={tzOffset}
           includePrivate={includePrivate}
           onReplay={replay}
+          locale={locale}
         />,
+        locale,
       ),
-    [stats, personality, tzOffset, includePrivate, replay],
+    [stats, personality, tzOffset, includePrivate, replay, locale],
   );
 
   const isLast = index === slides.length - 1;
@@ -144,10 +150,11 @@ export function Wrapped({ data, includePrivate = false }: Props) {
               git-wrapped
             </Link>
             <div className="flex items-center gap-3 text-sm">
+              <LocaleToggle locale={locale} />
               {!isLast && (
                 <button
                   onClick={() => setPaused((p) => !p)}
-                  aria-label={paused ? "Play" : "Pause"}
+                  aria-label={t(paused ? "play" : "pause")}
                   className="rounded-full bg-white/15 px-3 py-1"
                 >
                   {paused ? "▶" : "❚❚"}
@@ -162,7 +169,7 @@ export function Wrapped({ data, includePrivate = false }: Props) {
                   }}
                   className="rounded-full bg-white/15 px-3 py-1"
                 >
-                  Skip
+                  {t("skip")}
                 </button>
               )}
             </div>
@@ -192,7 +199,7 @@ export function Wrapped({ data, includePrivate = false }: Props) {
 
         {!isLast && (
           <p className="pointer-events-none absolute inset-x-0 bottom-3 z-20 text-center text-xs text-white/50">
-            Tap to continue →
+            {t("tapToContinue")}
           </p>
         )}
       </div>
