@@ -2,8 +2,9 @@
 
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Personality } from "@/lib/personality";
+import { REPO_URL } from "@/lib/site";
 import { formatHour, type WrappedStats } from "@/lib/stats";
 
 interface Props {
@@ -18,6 +19,10 @@ const noopSubscribe = () => () => {};
 
 export function SummarySlide({ stats, personality, tzOffset, includePrivate, onReplay }: Props) {
   const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"download" | "share" | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blobPromiseRef = useRef<Promise<Blob> | null>(null);
+
   const isClient = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -36,17 +41,37 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
       : `${identity}\n\nGet your #GitWrapped 👇`;
 
   const flash = (message: string) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setStatus(message);
-    setTimeout(() => setStatus(null), 2500);
+    timerRef.current = setTimeout(() => setStatus(null), 2500);
   };
 
-  const fetchImage = async () => {
-    const res = await fetch(imageUrl);
-    if (!res.ok) throw new Error("Image generation failed");
-    return res.blob();
+  const fetchImage = () => {
+    if (!blobPromiseRef.current) {
+      blobPromiseRef.current = fetch(imageUrl).then((res) => {
+        if (!res.ok) {
+          blobPromiseRef.current = null;
+          throw new Error("Image generation failed");
+        }
+        return res.blob();
+      });
+    }
+    return blobPromiseRef.current;
   };
+
+  // Pre-warm the OG PNG so mobile native Share stays inside iOS Safari's gesture window.
+  useEffect(() => {
+    if (!isClient) return;
+    fetchImage().catch(() => {});
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isClient, imageUrl]);
 
   const download = async () => {
+    if (busy) return;
+    setBusy("download");
     try {
       flash("Rendering your card…");
       const blob = await fetchImage();
@@ -54,15 +79,22 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
       const a = document.createElement("a");
       a.href = url;
       a.download = fileName;
+      a.style.display = "none";
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
       flash("Downloaded!");
     } catch {
       flash("Couldn't render the image, try again.");
+    } finally {
+      setBusy(null);
     }
   };
 
   const nativeShare = async () => {
+    if (busy) return;
+    setBusy("share");
     try {
       const blob = await fetchImage();
       const file = new File([blob], fileName, { type: "image/png" });
@@ -71,12 +103,30 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
       await navigator.share(payload);
     } catch (error) {
       if ((error as Error).name !== "AbortError") flash("Sharing isn't supported here.");
+    } finally {
+      setBusy(null);
     }
   };
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(shareUrl);
-    flash("Link copied!");
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const el = document.createElement("textarea");
+        el.value = shareUrl;
+        el.setAttribute("readonly", "");
+        el.style.position = "fixed";
+        el.style.opacity = "0";
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand("copy");
+        document.body.removeChild(el);
+      }
+      flash("Link copied!");
+    } catch {
+      flash("Couldn't copy link.");
+    }
   };
 
   const tweetUrl = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
@@ -133,12 +183,20 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
         transition={{ delay: 0.4 }}
         className="flex flex-wrap justify-center gap-2"
       >
-        <button onClick={download} className={`${buttonClass} bg-white text-slate-900`}>
-          ⬇️ Download image
+        <button
+          onClick={download}
+          disabled={busy !== null}
+          className={`${buttonClass} bg-white text-slate-900 disabled:opacity-70`}
+        >
+          {busy === "download" ? "⏳ Saving…" : "⬇️ Download image"}
         </button>
         {canNativeShare && (
-          <button onClick={nativeShare} className={`${buttonClass} bg-emerald-400 text-slate-900`}>
-            📤 Share
+          <button
+            onClick={nativeShare}
+            disabled={busy !== null}
+            className={`${buttonClass} bg-emerald-400 text-slate-900 disabled:opacity-70`}
+          >
+            {busy === "share" ? "⏳ Preparing…" : "📤 Share"}
           </button>
         )}
         <a href={tweetUrl} target="_blank" rel="noreferrer" className={`${buttonClass} bg-black text-white ring-1 ring-white/20`}>
@@ -156,13 +214,21 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
         {status}
       </p>
 
-      <div className="flex justify-center gap-4 text-sm text-white/70">
+      <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70">
         <button onClick={onReplay} className="underline-offset-4 hover:underline">
           ↺ Replay
         </button>
         <Link href="/" className="underline-offset-4 hover:underline">
           ✨ Wrap another dev
         </Link>
+        <a
+          href={REPO_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="underline-offset-4 hover:underline"
+        >
+          ★ Star on GitHub
+        </a>
       </div>
     </div>
   );

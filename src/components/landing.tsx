@@ -26,7 +26,7 @@ export function UsernameForm() {
   return (
     <form onSubmit={onSubmit} className="flex w-full max-w-md flex-col gap-2">
       <div className="flex rounded-full bg-white/10 p-1.5 ring-1 ring-white/20 focus-within:ring-2 focus-within:ring-violet-400">
-        <span className="flex items-center pl-4 text-white/50">github.com/</span>
+        <span className="hidden items-center pl-4 text-white/50 sm:flex">github.com/</span>
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -35,12 +35,13 @@ export function UsernameForm() {
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent px-1 py-2 text-white outline-none placeholder:text-white/30"
+          enterKeyHint="go"
+          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-white outline-none placeholder:text-white/30 sm:px-1"
         />
         <button
           type="submit"
           disabled={pending}
-          className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+          className="shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60 sm:px-5 sm:text-base"
         >
           {pending ? "Wrapping…" : "Wrap it"}
         </button>
