@@ -172,7 +172,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/og/[user
       ...SIZE,
       fonts: await loadOgFonts(),
       headers: {
-        "Cache-Control": wantsPrivate ? "private, no-store" : "public, max-age=3600, s-maxage=3600",
+        "Cache-Control": wantsPrivate
+          ? "private, no-store"
+          : "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
       },
     },
   );

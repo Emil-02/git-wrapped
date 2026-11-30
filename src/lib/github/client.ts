@@ -6,10 +6,28 @@ export class GitHubError extends Error {
   constructor(
     public readonly kind: GitHubErrorKind,
     message: string,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "GitHubError";
   }
+}
+
+function parseRetryAfterSeconds(headers: Headers): number | undefined {
+  const retryAfter = headers.get("retry-after");
+  if (retryAfter) {
+    const secs = Number(retryAfter);
+    if (Number.isFinite(secs) && secs > 0) return Math.ceil(secs);
+  }
+  const reset = headers.get("x-ratelimit-reset");
+  if (reset) {
+    const resetEpoch = Number(reset);
+    if (Number.isFinite(resetEpoch)) {
+      const diff = Math.ceil(resetEpoch - Date.now() / 1000);
+      if (diff > 0) return diff;
+    }
+  }
+  return undefined;
 }
 
 interface GraphQLError {
@@ -57,7 +75,11 @@ export async function githubGraphQL<T>(
     res.status === 429 ||
     (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0")
   ) {
-    throw new GitHubError("rate_limited", "GitHub API rate limit exceeded. Try again later.");
+    throw new GitHubError(
+      "rate_limited",
+      "GitHub API rate limit exceeded. Try again later.",
+      parseRetryAfterSeconds(res.headers),
+    );
   }
   if (!res.ok) {
     throw new GitHubError("upstream", `GitHub API responded with ${res.status}.`);
