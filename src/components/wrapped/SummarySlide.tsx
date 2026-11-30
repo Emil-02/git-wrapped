@@ -19,9 +19,10 @@ const noopSubscribe = () => () => {};
 
 export function SummarySlide({ stats, personality, tzOffset, includePrivate, onReplay }: Props) {
   const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"download" | "share" | null>(null);
+  const [busy, setBusy] = useState<"download" | "story" | "share" | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blobPromiseRef = useRef<Promise<Blob> | null>(null);
+  const storyBlobPromiseRef = useRef<Promise<Blob> | null>(null);
 
   const isClient = useSyncExternalStore(
     noopSubscribe,
@@ -32,7 +33,9 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
   const canNativeShare = isClient && "share" in navigator;
   const shareUrl = `${origin}/u/${stats.login}?tz=${tzOffset}`;
   const imageUrl = `/api/og/${stats.login}?tz=${tzOffset}${includePrivate ? "&private=1" : ""}`;
+  const storyImageUrl = `${imageUrl}&format=story`;
   const fileName = `git-wrapped-${stats.login}-${stats.year}.png`;
+  const storyFileName = `git-wrapped-${stats.login}-${stats.year}-story.png`;
   const article = /^[aeiou]/i.test(personality.title) ? "an" : "a";
   const identity = `Apparently I'm ${article} "${personality.title}" ${personality.emoji}`;
   const text =
@@ -69,24 +72,50 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isClient, imageUrl]);
 
+  const saveBlob = (blob: Blob, name: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
   const download = async () => {
     if (busy) return;
     setBusy("download");
     try {
       flash("Rendering your card…");
-      const blob = await fetchImage();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      a.style.display = "none";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saveBlob(await fetchImage(), fileName);
       flash("Downloaded!");
     } catch {
       flash("Couldn't render the image, try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const downloadStory = async () => {
+    if (busy) return;
+    setBusy("story");
+    try {
+      flash("Rendering your story…");
+      if (!storyBlobPromiseRef.current) {
+        storyBlobPromiseRef.current = fetch(storyImageUrl).then((res) => {
+          if (!res.ok) {
+            storyBlobPromiseRef.current = null;
+            throw new Error("Story generation failed");
+          }
+          return res.blob();
+        });
+      }
+      saveBlob(await storyBlobPromiseRef.current, storyFileName);
+      flash("Story downloaded!");
+    } catch {
+      flash("Couldn't render the story, try again.");
     } finally {
       setBusy(null);
     }
@@ -189,6 +218,13 @@ export function SummarySlide({ stats, personality, tzOffset, includePrivate, onR
           className={`${buttonClass} bg-white text-slate-900 disabled:opacity-70`}
         >
           {busy === "download" ? "⏳ Saving…" : "⬇️ Download image"}
+        </button>
+        <button
+          onClick={downloadStory}
+          disabled={busy !== null}
+          className={`${buttonClass} bg-fuchsia-500 text-white disabled:opacity-70`}
+        >
+          {busy === "story" ? "⏳ Saving…" : "📱 Story 9:16"}
         </button>
         {canNativeShare && (
           <button
