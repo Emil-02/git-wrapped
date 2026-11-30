@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ErrorBanner, LocaleToggle, UsernameForm } from "@/components/landing";
+import Link from "next/link";
 import { isOAuthConfigured } from "@/lib/auth/session";
 import { parseLocale, translate } from "@/lib/i18n";
 import { REPO_URL } from "@/lib/site";
@@ -27,6 +28,12 @@ async function LocalizedHome({
       <header className="flex items-center justify-between px-6 py-5">
         <span className="font-bold tracking-tight">git-wrapped</span>
         <div className="flex items-center gap-2">
+          <Link
+            href={`/compare?lang=${locale}`}
+            className="rounded-full bg-white/10 px-4 py-1.5 text-sm ring-1 ring-white/15 transition hover:bg-white/20"
+          >
+            {t("compareNav")}
+          </Link>
           <Suspense>
             <LocaleToggle locale={locale} />
           </Suspense>
