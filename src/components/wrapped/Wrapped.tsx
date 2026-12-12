@@ -14,6 +14,8 @@ import { buildSlides } from "./slides";
 import { SummarySlide } from "./SummarySlide";
 
 const SLIDE_DURATION_MS = 7000;
+const slideButtonClass =
+  "pointer-events-auto absolute flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-white/10 lg:px-4";
 
 const noopSubscribe = () => () => {};
 const browserOffset = () => -new Date().getTimezoneOffset();
@@ -69,12 +71,14 @@ export function Wrapped({ data, includePrivate = false, locale = "en" }: Props) 
   const isLast = index === slides.length - 1;
 
   const go = useCallback(
-    (delta: number) => {
+    (delta: -1 | 1) => {
+      const next = index + delta;
+      if (next < 0 || next >= slides.length) return;
       elapsed.current = 0;
-      setIndex((i) => Math.min(slides.length - 1, Math.max(0, i + delta)));
+      setIndex(next);
       setProgress(0);
     },
-    [slides.length],
+    [index, slides.length],
   );
 
   useEffect(() => {
@@ -99,9 +103,11 @@ export function Wrapped({ data, includePrivate = false, locale = "en" }: Props) 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
       else if (e.key === " ") {
+        if (e.target instanceof HTMLElement && e.target.closest("button, a[href]")) return;
         e.preventDefault();
         setPaused((p) => !p);
       }
@@ -118,7 +124,7 @@ export function Wrapped({ data, includePrivate = false, locale = "en" }: Props) 
   const slide = slides[index];
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-black">
+    <main className="relative flex min-h-[100dvh] items-center justify-center bg-black">
       <div className="relative h-[100dvh] w-full max-w-md overflow-hidden sm:h-[min(92dvh,880px)] sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-white/10">
         <AnimatePresence initial={false}>
           <motion.div
@@ -198,11 +204,34 @@ export function Wrapped({ data, includePrivate = false, locale = "en" }: Props) 
         </div>
 
         {!isLast && (
-          <p className="pointer-events-none absolute inset-x-0 bottom-3 z-20 text-center text-xs text-white/50">
+          <p className="pointer-events-none absolute inset-x-0 bottom-3 z-20 text-center text-xs text-white/50 md:hidden">
             {t("tapToContinue")}
           </p>
         )}
       </div>
+      <nav
+        aria-label={t("slideNavigation")}
+        className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-full max-w-md -translate-x-1/2 items-center md:flex"
+      >
+        <button
+          type="button"
+          onClick={() => go(-1)}
+          aria-disabled={index === 0}
+          className={`${slideButtonClass} right-full mr-3 lg:mr-6`}
+        >
+          <span aria-hidden="true">←</span>
+          {t("previousSlide")}
+        </button>
+        <button
+          type="button"
+          onClick={() => go(1)}
+          aria-disabled={isLast}
+          className={`${slideButtonClass} left-full ml-3 lg:ml-6`}
+        >
+          {t("nextSlide")}
+          <span aria-hidden="true">→</span>
+        </button>
+      </nav>
     </main>
   );
 }
