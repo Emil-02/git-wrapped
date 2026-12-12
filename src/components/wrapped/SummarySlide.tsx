@@ -185,7 +185,7 @@ export function SummarySlide({
 
   const tiles = [
     { label: t("ogContributions"), value: stats.totalContributions.toLocaleString("en-US") },
-    { label: t("ogStreak"), value: `${stats.longestStreak.days}d` },
+    { label: t("ogStreak"), value: t("ogDays", { count: stats.longestStreak.days }) },
     { label: t("ogLanguage"), value: stats.topLanguages[0]?.name ?? "—" },
     {
       label: t("ogPeak"),
@@ -194,15 +194,15 @@ export function SummarySlide({
   ];
 
   const buttonClass =
-    "rounded-full px-4 py-2.5 text-sm font-semibold transition hover:scale-105 active:scale-95";
+    "rounded-full px-3 py-2 text-sm font-semibold transition-colors";
 
   return (
-    <div className="flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
+    <div className="flex flex-col gap-3" onClick={(e) => e.stopPropagation()}>
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.5 }}
-        className="rounded-3xl p-5 shadow-2xl"
+        className="rounded-3xl p-4 shadow-2xl sm:p-5"
         style={{
           background: `linear-gradient(140deg,${personality.colors[0]},${personality.colors[1]})`,
         }}
@@ -215,64 +215,69 @@ export function SummarySlide({
             <p className="text-sm text-white/70">@{stats.login} · {stats.year} Wrapped</p>
           </div>
         </div>
-        <p className="mt-3 text-2xl font-black leading-tight text-white">
+        <p className="mt-2 text-xl font-black leading-tight text-white sm:text-2xl">
           {personality.emoji} {personality.title}
         </p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <dl className="mt-3 grid grid-cols-2 gap-2">
           {tiles.map((t) => (
-            <div key={t.label} className="rounded-xl bg-black/20 px-3 py-2">
-              <p className="text-xs uppercase tracking-wider text-white/60">{t.label}</p>
-              <p className="truncate text-xl font-bold text-white">{t.value}</p>
+            <div key={t.label} className="min-w-0 rounded-xl bg-black/25 px-2.5 py-2">
+              <dt className="text-xs leading-tight text-white/80">{t.label}</dt>
+              <dd className="mt-0.5 text-lg leading-tight font-bold wrap-anywhere text-white">{t.value}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </motion.div>
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
-        className="flex flex-wrap justify-center gap-2"
+        className="flex flex-col gap-2"
       >
-        <button
-          onClick={download}
-          disabled={busy !== null}
-          className={`${buttonClass} bg-white text-slate-900 disabled:opacity-70`}
-        >
-          {busy === "download" ? t("wrapping") : t("download")}
-        </button>
         <button
           onClick={downloadStory}
           disabled={busy !== null}
-          className={`${buttonClass} bg-fuchsia-500 text-white disabled:opacity-70`}
+          className={`${buttonClass} min-h-11 bg-fuchsia-300 px-4 text-slate-950 hover:bg-fuchsia-200 disabled:opacity-70`}
         >
           {busy === "story" ? t("wrapping") : t("downloadStory")}
         </button>
-        {canNativeShare && (
+        <div className="flex flex-wrap justify-center gap-2">
           <button
-            onClick={nativeShare}
+            onClick={download}
             disabled={busy !== null}
-            className={`${buttonClass} bg-emerald-400 text-slate-900 disabled:opacity-70`}
+            className={`${buttonClass} bg-white/10 text-white hover:bg-white/20 disabled:opacity-70`}
           >
-            {busy === "share" ? t("wrapping") : t("share")}
+            {busy === "download" ? t("wrapping") : t("download")}
           </button>
-        )}
-        <a href={tweetUrl} target="_blank" rel="noreferrer" className={`${buttonClass} bg-black text-white ring-1 ring-white/20`}>
-          𝕏 Post
-        </a>
-        <a href={linkedInUrl} target="_blank" rel="noreferrer" className={`${buttonClass} bg-[#0a66c2] text-white`}>
-          LinkedIn
-        </a>
-        <button onClick={copyLink} className={`${buttonClass} bg-white/10 text-white`}>
-          {t("copyLink")}
-        </button>
+          {canNativeShare && (
+            <button
+              onClick={nativeShare}
+              disabled={busy !== null}
+              className={`${buttonClass} bg-white/10 text-white hover:bg-white/20 disabled:opacity-70`}
+            >
+              {busy === "share" ? t("wrapping") : t("share")}
+            </button>
+          )}
+          <button
+            onClick={copyLink}
+            className={`${buttonClass} bg-white/10 text-white hover:bg-white/20`}
+          >
+            {t("copyLink")}
+          </button>
+          <a href={tweetUrl} target="_blank" rel="noreferrer" className={`${buttonClass} hover:bg-white/10`}>
+            𝕏 Post
+          </a>
+          <a href={linkedInUrl} target="_blank" rel="noreferrer" className={`${buttonClass} hover:bg-white/10`}>
+            LinkedIn
+          </a>
+        </div>
       </motion.div>
 
-      <p className="-my-1 h-5 text-center text-sm text-white/80" aria-live="polite">
+      <p className={status ? "text-center text-sm text-white/80" : "sr-only"} aria-live="polite">
         {status}
       </p>
 
-      <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70">
+      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-white/70">
         <button onClick={onReplay} className="underline-offset-4 hover:underline">
           {t("replay")}
         </button>
@@ -285,7 +290,7 @@ export function SummarySlide({
           rel="noreferrer"
           className="underline-offset-4 hover:underline"
         >
-          ★ Star on GitHub
+          {t("star")}
         </a>
       </div>
     </div>

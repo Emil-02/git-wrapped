@@ -7,6 +7,7 @@ export interface Personality {
   description: string;
   colors: [string, string];
   vibe: Vibe["id"];
+  insight?: ReturnType<NonNullable<Vibe["insight"]>>;
   badges: Pick<Badge, "id" | "label" | "emoji">[];
 }
 
@@ -21,12 +22,14 @@ export function languageNoun(stats: WrappedStats): string {
 
 export function getPersonality(stats: WrappedStats): Personality {
   const vibe = VIBES.find((v) => v.test(stats)) ?? VIBES[VIBES.length - 1];
+  const insight = vibe.insight?.(stats);
   return {
     title: `${vibe.title} ${languageNoun(stats)}`,
     emoji: vibe.emoji,
     description: vibe.description,
     colors: vibe.colors,
     vibe: vibe.id,
+    ...(insight && { insight }),
     badges: BADGES.filter((b) => b.test(stats))
       .slice(0, MAX_BADGES)
       .map(({ id, label, emoji }) => ({ id, label, emoji })),

@@ -166,51 +166,67 @@ function heatLevel(count: number, max: number): number {
 const HEAT_COLORS = ["rgba(255,255,255,0.08)", "#0e4429", "#006d32", "#26a641", "#39d353"];
 
 function HeatmapSlide({ stats, t, locale }: { stats: WrappedStats; t: T; locale: Locale }) {
-  const first = stats.calendar[0];
-  const offset = first ? new Date(`${first.date}T00:00:00Z`).getUTCDay() : 0;
   // Cap the scale so a single huge day doesn't wash out the rest of the year.
   const sorted = stats.calendar.map((d) => d.count).filter(Boolean).sort((a, b) => a - b);
   const max = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
-  const cells = [...Array.from({ length: offset }, () => null), ...stats.calendar];
-  const weeks = Math.max(1, Math.ceil(cells.length / 7));
-  const month =
-    stats.busiestMonth !== null
-      ? locale === "id"
-        ? ID_MONTHS[stats.busiestMonth]
-        : MONTHS[stats.busiestMonth]
-      : "—";
+  const monthNames = locale === "id" ? ID_MONTHS : MONTHS;
+  const shortMonth = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
+    month: "short",
+    timeZone: "UTC",
+  });
+  const headline = stats.busiestMonth === null
+    ? t("activityCalendar")
+    : t("mostActive", { month: monthNames[stats.busiestMonth] });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <Kicker>{t("glanceKicker")}</Kicker>
-      <Headline>
-        {t("mostActive", { month })}
-      </Headline>
-      <div>
-        <div
-          className="grid gap-[2px]"
-          style={{
-            gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`,
-            gridTemplateRows: "repeat(7, auto)",
-            gridAutoFlow: "column",
-          }}
-        >
-          {cells.map((day, i) => (
-            <motion.div
-              key={day?.date ?? `pad-${i}`}
-              initial={{ opacity: 0, scale: 0 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.3 + Math.floor(i / 7) * 0.025, duration: 0.25 }}
-              title={day ? `${day.date}: ${day.count}` : undefined}
-              className="aspect-square w-full rounded-[2px]"
-              style={{
-                backgroundColor: day ? HEAT_COLORS[heatLevel(day.count, max)] : "transparent",
-              }}
-            />
-          ))}
-        </div>
-      </div>
-      <Caption delay={1.6}>
+      <Headline>{headline}</Headline>
+      <motion.div
+        {...rise(0.35)}
+        role="img"
+        aria-label={t("activityCalendar")}
+        className="grid grid-cols-6 gap-x-2 gap-y-3 rounded-2xl bg-black/25 p-3"
+      >
+        {monthNames.map((name, month) => {
+          const first = new Date(Date.UTC(stats.year, month, 1));
+          const offset = first.getUTCDay();
+          const days = stats.calendar.filter((day) => Number(day.date.slice(5, 7)) === month + 1);
+          const busiest = month === stats.busiestMonth;
+
+          return (
+            <div
+              key={name}
+              className={`rounded-sm px-0.5 pb-1 ${busiest ? "bg-emerald-300/10 ring-1 ring-emerald-300/80" : ""}`}
+            >
+              <p
+                title={name}
+                className={`mb-1 text-center text-[10px] leading-4 ${busiest ? "font-bold text-emerald-200" : "text-white/70"}`}
+              >
+                {shortMonth.format(first)}
+              </p>
+              <div className="grid aspect-[6/7] grid-cols-6 grid-rows-7 gap-px">
+                {days.map((day) => {
+                  const index = offset + Number(day.date.slice(8, 10)) - 1;
+                  return (
+                    <div
+                      key={day.date}
+                      title={`${day.date}: ${day.count}`}
+                      className="rounded-px"
+                      style={{
+                        backgroundColor: HEAT_COLORS[heatLevel(day.count, max)],
+                        gridColumn: Math.floor(index / 7) + 1,
+                        gridRow: (index % 7) + 1,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </motion.div>
+      <Caption delay={0.65}>
         {t("showedUp", { days: stats.activeDays, total: stats.daysInPeriod })}
       </Caption>
     </div>
@@ -374,21 +390,27 @@ function CollaborationSlide({ stats, t }: { stats: WrappedStats; t: T }) {
 }
 
 function PersonalitySlide({ personality, t }: { personality: Personality; t: T }) {
+  const { insight } = personality;
   return (
-    <div className="flex flex-col items-center gap-5 text-center">
+    <div className="flex flex-col items-center gap-4 text-center">
       <Kicker>{t("personalityKicker")}</Kicker>
       <motion.div
-        initial={{ scale: 0, rotate: -180 }}
+        initial={{ scale: 0, rotate: -25 }}
         animate={{ scale: 1, rotate: 0 }}
-        transition={{ delay: 0.5, type: "spring", stiffness: 120, damping: 12 }}
-        className="text-8xl"
+        transition={{ delay: 0.25, type: "spring", stiffness: 150, damping: 13 }}
+        className="grid size-32 place-items-center rounded-full bg-white/10 text-7xl shadow-[0_0_4rem_#ffffff40] ring-1 ring-white/30"
       >
         {personality.emoji}
       </motion.div>
-      <Headline delay={1}>{personality.title}</Headline>
-      <Caption delay={1.4}>{personality.description}</Caption>
+      <Headline delay={0.55}>{personality.title}</Headline>
+      <motion.p
+        {...rise(0.85)}
+        className="rounded-2xl bg-black/25 px-4 py-3 text-base text-white"
+      >
+        {insight ? t(insight.key, insight.values) : personality.description}
+      </motion.p>
       {personality.badges.length > 0 && (
-        <motion.div {...rise(1.8)} className="flex flex-wrap justify-center gap-2">
+        <motion.div {...rise(1.1)} className="flex flex-wrap justify-center gap-2">
           {personality.badges.map((b) => (
             <span
               key={b.id}

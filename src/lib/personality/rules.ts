@@ -1,4 +1,5 @@
-import type { WrappedStats } from "../stats";
+import type { MessageKey } from "../i18n";
+import { formatHour, type WrappedStats } from "../stats";
 
 /**
  * Personality rules. Want to add your own? Append a rule below, add a test in
@@ -14,6 +15,10 @@ export interface Vibe {
   /** Gradient used for the personality card. */
   colors: [string, string];
   test: (s: WrappedStats) => boolean;
+  insight?: (s: WrappedStats) => {
+    key: MessageKey;
+    values?: Record<string, string | number>;
+  };
 }
 
 export interface Badge {
@@ -34,6 +39,7 @@ export const VIBES: Vibe[] = [
     description: "Your best code ships while the rest of the world is asleep.",
     colors: ["#1e1b4b", "#7c3aed"],
     test: (s) => hasHourData(s) && s.nightShare >= 0.4,
+    insight: (s) => ({ key: "personalityNight", values: { share: Math.round(s.nightShare * 100) } }),
   },
   {
     id: "early-bird",
@@ -42,6 +48,7 @@ export const VIBES: Vibe[] = [
     description: "First commit before the first coffee. Respect.",
     colors: ["#f59e0b", "#ef4444"],
     test: (s) => hasHourData(s) && s.morningShare >= 0.35,
+    insight: (s) => ({ key: "personalityMorning", values: { share: Math.round(s.morningShare * 100) } }),
   },
   {
     id: "weekend-warrior",
@@ -50,6 +57,7 @@ export const VIBES: Vibe[] = [
     description: "Weekdays are for meetings. Weekends are for shipping.",
     colors: ["#065f46", "#10b981"],
     test: (s) => s.weekendShare >= 0.35 && s.totalContributions >= 20,
+    insight: (s) => ({ key: "personalityWeekend", values: { share: Math.round(s.weekendShare * 100) } }),
   },
   {
     id: "code-guardian",
@@ -58,6 +66,7 @@ export const VIBES: Vibe[] = [
     description: "You review more than you write. Every codebase needs one of you.",
     colors: ["#0c4a6e", "#0ea5e9"],
     test: (s) => s.reviews >= 20 && s.reviews > s.commits,
+    insight: (s) => ({ key: "personalityReviews", values: { reviews: s.reviews, commits: s.commits } }),
   },
   {
     id: "unstoppable",
@@ -66,6 +75,7 @@ export const VIBES: Vibe[] = [
     description: "Streaks are a lifestyle, not a goal.",
     colors: ["#7f1d1d", "#f97316"],
     test: (s) => s.longestStreak.days >= 60,
+    insight: (s) => ({ key: "personalityStreak", values: { days: s.longestStreak.days } }),
   },
   {
     id: "burst-mode",
@@ -74,6 +84,10 @@ export const VIBES: Vibe[] = [
     description: "Long silences, then absolute chaos. Inspiration strikes hard.",
     colors: ["#4c1d95", "#ec4899"],
     test: (s) => s.activeDays > 0 && s.activeDays < 90 && (s.busiestDay?.count ?? 0) >= 20,
+    insight: (s) => ({
+      key: "personalityBurst",
+      values: { count: s.busiestDay?.count ?? 0, days: s.activeDays },
+    }),
   },
   {
     id: "nine-to-five",
@@ -87,6 +101,10 @@ export const VIBES: Vibe[] = [
       s.peakHour >= 9 &&
       s.peakHour <= 17 &&
       s.weekendShare < 0.15,
+    insight: (s) => ({
+      key: "personalityOffice",
+      values: { hour: formatHour(s.peakHour ?? 0) },
+    }),
   },
   {
     id: "steady",
@@ -95,6 +113,10 @@ export const VIBES: Vibe[] = [
     description: "Consistent, calm and always moving forward.",
     colors: ["#14532d", "#84cc16"],
     test: () => true,
+    insight: (s) =>
+      s.activeDays > 0
+        ? { key: "personalityActive", values: { days: s.activeDays } }
+        : { key: s.totalContributions > 0 ? "personalitySteady" : "personalityQuiet" },
   },
 ];
 

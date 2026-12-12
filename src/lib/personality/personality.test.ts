@@ -36,7 +36,9 @@ describe("getPersonality", () => {
         languages: [{ name: "Rust", color: "#dea584", weight: 10 }],
       }),
     );
-    expect(getPersonality(s).title).toBe("Night Owl Rustacean");
+    const personality = getPersonality(s);
+    expect(personality.title).toBe("Night Owl Rustacean");
+    expect(personality.insight).toEqual({ key: "personalityNight", values: { share: 100 } });
   });
 
   it("respects the timezone when classifying hours", () => {
@@ -78,5 +80,6 @@ describe("getPersonality", () => {
     const p = getPersonality(stats());
     expect(p.title).toBe("Steady Developer");
     expect(p.badges).toEqual([]);
+    expect(p.insight).toEqual({ key: "personalityQuiet" });
   });
 });
